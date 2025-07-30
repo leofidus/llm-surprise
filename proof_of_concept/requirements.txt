@@ -1,0 +1,7 @@
+# Core dependencies for LLM surprise analysis
+transformers>=4.30.0
+torch>=2.0.0
+accelerate>=0.20.0
+
+# Optional: For additional text processing features
+# tokenizers>=0.13.0
