@@ -2,15 +2,17 @@ import React, { useState, useEffect } from 'react';
 import TokenVisualization from './components/TokenVisualization';
 import PerformanceMetrics from './components/PerformanceMetrics';
 import TextInput from './components/TextInput';
+import ModelSelector from './components/ModelSelector';
 import { useAnalysis } from './hooks/useAnalysis';
 import { api, APIError } from './services/api';
-import { HealthResponse } from './types';
+import { HealthResponse, SwitchModelResponse } from './types';
 import './App.css';
 
 function App() {
   const [healthStatus, setHealthStatus] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [showMetrics, setShowMetrics] = useState(true);
+  const [modelSwitchMessage, setModelSwitchMessage] = useState<string | null>(null);
 
   const {
     lastAnalysis,
@@ -56,6 +58,25 @@ function App() {
     }
   };
 
+  const handleModelSwitch = async (modelName: string, response: SwitchModelResponse) => {
+    if (response.success) {
+      setModelSwitchMessage(`Successfully switched to ${modelName.split('/').pop()}`);
+      // Refresh health status to get updated model info
+      try {
+        const health = await api.getHealth();
+        setHealthStatus(health);
+      } catch (error) {
+        console.error('Failed to refresh health after model switch:', error);
+      }
+      
+      // Clear message after 3 seconds
+      setTimeout(() => setModelSwitchMessage(null), 3000);
+    } else {
+      setModelSwitchMessage(`Failed to switch to ${modelName}: ${response.message}`);
+      setTimeout(() => setModelSwitchMessage(null), 5000);
+    }
+  };
+
   const getServerStatus = () => {
     if (healthError) {
       return (
@@ -79,8 +100,8 @@ function App() {
       );
     }
 
-    const modelStatus = healthStatus.model.loaded ? 'Model Ready' : 'Model Loading';
-    const statusClass = healthStatus.model.loaded ? 'status-healthy' : 'status-loading';
+    const modelStatus = healthStatus.model.loaded ? 'Model Ready' : 'Server Ready';
+    const statusClass = healthStatus.model.loaded ? 'status-healthy' : 'status-ready';
 
     return (
       <div className="server-status healthy">
@@ -88,14 +109,18 @@ function App() {
           {healthStatus.model.loaded ? '🟢' : '🟡'} {modelStatus}
         </span>
         <span className="model-info">
-          {healthStatus.model.name} on {healthStatus.model.device}
+          {healthStatus.model.loaded 
+            ? `${healthStatus.model.name} on ${healthStatus.model.device}`
+            : 'Model will load on first analysis'
+          }
         </span>
       </div>
     );
   };
 
   const hasAnalysis = lastAnalysis && lastAnalysis.tokens.length > 0;
-  const serverReady = Boolean(healthStatus && healthStatus.model.loaded);
+  // Server is ready if we have health status (regardless of model loaded state)
+  const serverReady = Boolean(healthStatus && healthStatus.status !== 'error');
 
   return (
     <div className="app">
@@ -111,6 +136,10 @@ function App() {
 
           <div className="status-section">
             {getServerStatus()}
+            <ModelSelector 
+              onModelSwitch={handleModelSwitch}
+              isDisabled={!serverReady || isAnalyzing}
+            />
           </div>
         </div>
 
@@ -121,6 +150,22 @@ function App() {
             <button
               className="btn btn-secondary btn-sm"
               onClick={clearError}
+              style={{ marginLeft: '1rem' }}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {modelSwitchMessage && (
+          <div className={`message-banner ${modelSwitchMessage.includes('Failed') ? 'error' : 'success'}`}>
+            <span className="message-icon">
+              {modelSwitchMessage.includes('Failed') ? '⚠️' : '✅'}
+            </span>
+            <span className="message-text">{modelSwitchMessage}</span>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() => setModelSwitchMessage(null)}
               style={{ marginLeft: '1rem' }}
             >
               Dismiss

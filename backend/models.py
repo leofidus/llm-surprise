@@ -49,3 +49,25 @@ class ErrorResponse(BaseModel):
     error: str
     details: Optional[str] = None
     error_type: str = "analysis_error"
+
+# Model management models
+class AvailableModel(BaseModel):
+    name: str
+    size: str
+    memory_gb: float
+    description: str
+    is_current: bool
+    is_loaded: bool
+
+class ModelsResponse(BaseModel):
+    models: Dict[str, AvailableModel]
+    current_model: str
+
+class SwitchModelRequest(BaseModel):
+    model_name: str = Field(..., description="Name of the model to switch to")
+    use_gpu: bool = Field(default=True, description="Whether to use GPU acceleration")
+
+class SwitchModelResponse(BaseModel):
+    success: bool
+    message: str
+    new_model: Optional[ModelInfo] = None

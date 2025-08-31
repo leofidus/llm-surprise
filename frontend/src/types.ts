@@ -53,3 +53,29 @@ export interface AnalysisRequest {
   text: string;
   options?: Record<string, any>;
 }
+
+// Model management types
+export interface AvailableModel {
+  name: string;
+  size: string;
+  memory_gb: number;
+  description: string;
+  is_current: boolean;
+  is_loaded: boolean;
+}
+
+export interface ModelsResponse {
+  models: Record<string, AvailableModel>;
+  current_model: string;
+}
+
+export interface SwitchModelRequest {
+  model_name: string;
+  use_gpu?: boolean;
+}
+
+export interface SwitchModelResponse {
+  success: boolean;
+  message: string;
+  new_model?: ModelInfo;
+}

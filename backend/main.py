@@ -8,7 +8,7 @@ from typing import List
 
 from models import (
     AnalysisRequest, AnalysisResponse, HealthResponse, ErrorResponse,
-    ModelInfo
+    ModelInfo, ModelsResponse, AvailableModel, SwitchModelRequest, SwitchModelResponse
 )
 from analyzer_service import analyzer_service
 
@@ -21,19 +21,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting LLM Surprise UI Backend...")
-    
-    # Load model on startup
-    logger.info("Loading model...")
-    success = analyzer_service.load_model(use_gpu=True)
-    
-    if not success:
-        logger.warning("GPU model loading failed, trying CPU...")
-        success = analyzer_service.load_model(use_gpu=False)
-    
-    if not success:
-        logger.error("Failed to load model on both GPU and CPU!")
-    else:
-        logger.info(f"Model loaded successfully on {analyzer_service.get_model_info().device}")
+    logger.info("Server is ready. Model will be loaded on first request.")
     
     yield
     
@@ -74,11 +62,20 @@ async def analyze_text(request: AnalysisRequest):
     try:
         logger.info(f"Analyzing text: '{request.text[:50]}{'...' if len(request.text) > 50 else ''}'")
         
+        # Load model if not already loaded
         if not analyzer_service.model_loaded:
-            raise HTTPException(
-                status_code=503,
-                detail="Model not loaded. Please check server logs."
-            )
+            logger.info("Model not loaded, loading default model...")
+            success = analyzer_service.load_model(model_name=None, use_gpu=True)
+            
+            if not success:
+                logger.warning("GPU model loading failed, trying CPU...")
+                success = analyzer_service.load_model(model_name=None, use_gpu=False)
+            
+            if not success:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Failed to load model. Please check server logs."
+                )
         
         # Perform analysis
         result = analyzer_service.analyze_text(
@@ -123,6 +120,56 @@ async def clear_cache():
     except Exception as e:
         logger.error(f"Failed to clear cache: {e}")
         raise HTTPException(status_code=500, detail="Failed to clear cache")
+
+@app.get("/models", response_model=ModelsResponse)
+async def get_available_models():
+    """Get list of available models."""
+    try:
+        available_models = analyzer_service.get_available_models()
+        models_dict = {}
+        
+        for model_name, config in available_models.items():
+            models_dict[model_name] = AvailableModel(
+                name=model_name,
+                size=config["size"],
+                memory_gb=config["memory_gb"],
+                description=config["description"],
+                is_current=config["is_current"],
+                is_loaded=config["is_loaded"]
+            )
+        
+        return ModelsResponse(
+            models=models_dict,
+            current_model=analyzer_service.get_current_model_name()
+        )
+    except Exception as e:
+        logger.error(f"Failed to get available models: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get available models")
+
+@app.post("/models/switch", response_model=SwitchModelResponse)
+async def switch_model(request: SwitchModelRequest):
+    """Switch to a different model."""
+    try:
+        logger.info(f"Switching to model: {request.model_name}")
+        
+        success = analyzer_service.switch_model(request.model_name, request.use_gpu)
+        
+        if success:
+            new_model_info = analyzer_service.get_model_info()
+            return SwitchModelResponse(
+                success=True,
+                message=f"Successfully switched to {request.model_name}",
+                new_model=new_model_info
+            )
+        else:
+            return SwitchModelResponse(
+                success=False,
+                message=f"Failed to switch to {request.model_name}. Check server logs for details.",
+                new_model=None
+            )
+    except Exception as e:
+        logger.error(f"Error switching model: {e}")
+        raise HTTPException(status_code=500, detail=f"Error switching model: {str(e)}")
 
 if __name__ == "__main__":
     import uvicorn

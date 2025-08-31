@@ -1,4 +1,11 @@
-import { AnalysisRequest, AnalysisResponse, HealthResponse } from '../types';
+import { 
+  AnalysisRequest, 
+  AnalysisResponse, 
+  HealthResponse, 
+  ModelsResponse, 
+  SwitchModelRequest, 
+  SwitchModelResponse 
+} from '../types';
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
 
@@ -77,5 +84,28 @@ export const api = {
     } catch {
       return false;
     }
+  },
+
+  /**
+   * Get available models
+   */
+  async getModels(): Promise<ModelsResponse> {
+    const response = await fetch(`${API_BASE_URL}/models`);
+    return handleResponse<ModelsResponse>(response);
+  },
+
+  /**
+   * Switch to a different model
+   */
+  async switchModel(request: SwitchModelRequest): Promise<SwitchModelResponse> {
+    const response = await fetch(`${API_BASE_URL}/models/switch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+    
+    return handleResponse<SwitchModelResponse>(response);
   },
 };

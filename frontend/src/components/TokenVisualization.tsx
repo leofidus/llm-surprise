@@ -45,7 +45,7 @@ const TokenVisualization: React.FC<TokenVisualizationProps> = ({
     }
 
     // Normalize surprise to 0-1 scale (typical range is 0-10)
-    const normalizedSurprise = Math.min(token.surprise / 8, 1);
+    const normalizedSurprise = Math.min(token.surprise / 16, 1);
 
     // Color gradient from green (predictable) to red (surprising)
     let backgroundColor: string;
